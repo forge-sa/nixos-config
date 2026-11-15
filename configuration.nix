@@ -2,47 +2,53 @@
 # your system.  Help is available in the configuration.nix(5) man page
 # and in the NixOS manual (accessible by running ‘nixos-help’).
 
-{ config, pkgs, inputs, ... }:
+{
+  config,
+  pkgs,
+  inputs,
+  ...
+}:
 
 {
-  imports =
-    [ # Include the results of the hardware scan.
-      ./hardware-configuration.nix
-      inputs.horizon.nixosModules.default
-    ];
-  nix.settings.experimental-features = [ "nix-command" "flakes" ];
+  imports = [
+    # Include the results of the hardware scan.
+    ./hardware-configuration.nix
+    inputs.horizon.nixosModules.default
+  ];
+  nix.settings.experimental-features = [
+    "nix-command"
+    "flakes"
+  ];
 
   # Bootloader.
   boot.loader = {
     grub = {
       enable = true;
       device = "nodev"; # Use "nodev" for UEFI systems
-    efiSupport = true; # Enable EFI support
+      efiSupport = true; # Enable EFI support
     };
     efi.canTouchEfiVariables = true; # Allow touching EFI variables
   };
 
-
   # Use latest kernel.
   boot.kernelPackages = pkgs.linuxPackages_latest;
-  boot.loader.grub.useOSProber = true;
 
   hardware.graphics = {
     enable = true;
     enable32Bit = true;
 
     extraPackages = with pkgs; [
-     intel-media-driver
-     vulkan-loader
-     vulkan-validation-layers
-     vulkan-tools          # adds vulkaninfo, vkcube for testing
-     intel-compute-runtime
-     intel-vaapi-driver
+      intel-media-driver
+      vulkan-loader
+      vulkan-validation-layers
+      vulkan-tools # adds vulkaninfo, vkcube for testing
+      intel-compute-runtime
+      intel-vaapi-driver
     ];
 
     extraPackages32 = with pkgs; [
-     intel-media-driver
-     vulkan-loader
+      intel-media-driver
+      vulkan-loader
     ];
   };
 
@@ -52,9 +58,8 @@
 
   hardware.bluetooth.enable = true;
 
-
   networking.hostName = "xpert"; # Define your hostname.
-  networking.wireless.enable = true;  # Enables wireless support via wpa_supplicant.
+  networking.wireless.enable = true; # Enables wireless support via wpa_supplicant.
 
   networking.networkmanager.enable = true;
 
@@ -120,7 +125,12 @@
   users.users."wardar" = {
     isNormalUser = true;
     description = "wardar";
-    extraGroups = [ "networkmanager" "wheel" "audio" "input" ];
+    extraGroups = [
+      "networkmanager"
+      "wheel"
+      "audio"
+      "input"
+    ];
     shell = pkgs.zsh;
     packages = with pkgs; [
     ];
@@ -149,10 +159,13 @@
     }
   ];
   users.users.wardar.openssh.authorizedKeys.keys = [
-  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFC2JBoDVXjB4h/QQddvR0yIcL9zzOrGt+SQXZslZsX3 root@server"
+    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFC2JBoDVXjB4h/QQddvR0yIcL9zzOrGt+SQXZslZsX3 root@server"
   ];
 
-  nix.settings.trusted-users = [ "root" "wardar" ];
+  nix.settings.trusted-users = [
+    "root"
+    "wardar"
+  ];
   # Install firefox.
   programs.firefox.enable = true;
   programs.zsh.enable = true;
@@ -167,27 +180,27 @@
   # List packages installed in system profile. To search, run:
   # $ nix search wget
   environment.systemPackages = [
-      pkgs.vim     
-      pkgs.neovim
-      pkgs.vimPlugins.LazyVim
-      pkgs.brightnessctl
-      pkgs.pavucontrol
-      pkgs.blueman
-      pkgs.unzip
-      pkgs.zip
-      pkgs.oniux
-      pkgs.nwg-displays
-      pkgs.glfw3-minecraft
-      pkgs.javaPackages.compiler.temurin-bin.jdk-21
-      pkgs.javaPackages.compiler.temurin-bin.jdk-25
-      pkgs.vscodium
-      pkgs.arp-scan
-      pkgs.nmap
-      pkgs.hydra
-      pkgs.thc-hydra
-      pkgs.usbutils
-      inputs.ayugram-desktop.packages.${pkgs.system}.default
-      inputs.helium.packages.${pkgs.system}.default
+    pkgs.vim
+    pkgs.neovim
+    pkgs.vimPlugins.LazyVim
+    pkgs.brightnessctl
+    pkgs.pavucontrol
+    pkgs.blueman
+    pkgs.unzip
+    pkgs.zip
+    pkgs.oniux
+    pkgs.nwg-displays
+    pkgs.glfw3-minecraft
+    pkgs.javaPackages.compiler.temurin-bin.jdk-21
+    pkgs.javaPackages.compiler.temurin-bin.jdk-25
+    pkgs.vscodium
+    pkgs.arp-scan
+    pkgs.nmap
+    pkgs.hydra
+    pkgs.thc-hydra
+    pkgs.usbutils
+    inputs.ayugram-desktop.packages.${pkgs.system}.default
+    inputs.helium.packages.${pkgs.system}.default
   ];
 
   # Some programs need SUID wrappers, can be configured further or are
