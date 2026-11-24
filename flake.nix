@@ -9,10 +9,6 @@
     };
     claude-code.url = "github:sadjow/claude-code-nix";
 
-    ayugram-desktop = {
-      url = "github:ndfined-crp/ayugram-desktop";
-      inputs.nixpkgs.follows = "nixpkgs";
-    };
     helium = {
       url = "github:AlvaroParker/helium-nix";
       inputs.nixpkgs.follows = "nixpkgs";

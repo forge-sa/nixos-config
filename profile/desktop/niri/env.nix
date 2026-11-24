@@ -1,9 +1,9 @@
-{ pkgs, ... }:
+{ config, pkgs, ... }:
 {
   wayland.windowManager.niri.settings = {
     # Also exports XCURSOR_THEME and XCURSOR_SIZE to spawned apps.
     cursor = {
-      xcursor-theme = "Bibata-Modern-Classic";
+      xcursor-theme = config.retro.palette.cursor;
       xcursor-size = 12;
     };
 

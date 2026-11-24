@@ -69,23 +69,28 @@
 
   services.xserver.enable = true;
   services.displayManager.ly.enable = true;
-  programs.hyprland.enable = true;
   programs.niri.enable = true;
-  services.desktopManager.plasma6.enable = true;
-  # Plasma and niri both set a default session, so keep Plasma's as before.
-  services.displayManager.defaultSession = "plasma";
   services.xserver.xkb = {
     layout = "us";
     variant = "";
   };
   services.power-profiles-daemon.enable = true;
+  # Battery state for the quickshell bar and lock screen.
+  services.upower.enable = true;
 
   system.autoUpgrade.enable = true;
   system.autoUpgrade.dates = "weekly";
   nix.gc.automatic = true;
   nix.gc.dates = "daily";
   nix.gc.options = "--delete-older-than 10d";
-  nix.settings.auto-optimise-store = true;
+  # Deduplicating on every store write slows down big downloads; do it weekly instead.
+  nix.optimise.automatic = true;
+  # The 1 MiB default makes large downloads stall; more parallel jobs help with the many small paths.
+  nix.settings.download-buffer-size = 536870912; # 512 MiB
+  nix.settings.max-substitution-jobs = 32;
+  # Keep build inputs, like the Android Studio / IDEA tarballs, through the daily GC
+  # so a rebuild doesn't fetch them again from their (slow) upstream servers.
+  nix.settings.keep-outputs = true;
 
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
@@ -190,16 +195,12 @@
     pkgs.zip
     pkgs.oniux
     pkgs.nwg-displays
-    pkgs.glfw3-minecraft
     pkgs.javaPackages.compiler.temurin-bin.jdk-21
     pkgs.javaPackages.compiler.temurin-bin.jdk-25
     pkgs.vscodium
-    pkgs.arp-scan
-    pkgs.nmap
-    pkgs.hydra
-    pkgs.thc-hydra
     pkgs.usbutils
-    inputs.ayugram-desktop.packages.${pkgs.system}.default
+    # From nixpkgs rather than the ayugram flake: same version, but prebuilt in the binary cache.
+    pkgs.ayugram-desktop
     inputs.helium.packages.${pkgs.system}.default
   ];
 

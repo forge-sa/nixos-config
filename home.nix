@@ -1,13 +1,16 @@
-{ config, pkgs, inputs, ... }:
+{
+  config,
+  pkgs,
+  inputs,
+  ...
+}:
 
 {
-imports = [
-   ./modules/programs
-   ./modules/flakes
-   ./profile/desktop/hyprland
-   ./profile/desktop/niri
-];
-
+  imports = [
+    ./modules/programs
+    ./modules/flakes
+    ./profile/desktop/niri
+  ];
 
   home.username = "wardar";
   home.homeDirectory = "/home/wardar";
@@ -15,8 +18,6 @@ imports = [
   home.enableNixpkgsReleaseCheck = false;
 
   home.packages = with pkgs; [
-    noctalia-shell
-    bat
     htop
     slurp
     wl-clipboard
@@ -30,7 +31,6 @@ imports = [
     zapzap
     alacritty
     ghostty
-    zed
     vlc
     kdePackages.gwenview
     yt-dlp
@@ -38,12 +38,10 @@ imports = [
     cliphist
     bibata-cursors
     krita
-    imagemagick
     tree
-    telegram-desktop
     vesktop
     prismlauncher
-    qbittorrent 
+    qbittorrent
     thunar
     obsidian
     telegram-desktop
@@ -56,11 +54,10 @@ imports = [
     electron
     nodejs
     wine
-    claude-code
     kdePackages.filelight
     python3
     renpy
     cargo
+    opencode
   ];
 }
-

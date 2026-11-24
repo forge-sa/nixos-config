@@ -1,8 +1,9 @@
-{ lib, ... }:
+{ config, lib, ... }:
 
 let
   fileManager = "Thunar";
-  terminal = "alacritty";
+  terminal = lib.escapeShellArgs config.retro.terminal;
+  shell = call: "qs -c retro ipc call ${call}";
 
   locked = cmd: {
     _props.allow-when-locked = true;
@@ -27,6 +28,7 @@ in
   wayland.windowManager.niri.settings.binds = {
     # General
     "Mod+Return".spawn-sh = terminal;
+    "Mod+Shift+Return".spawn-sh = "cool-retro-term";
     "Mod+E".spawn-sh = fileManager;
     "Mod+X".spawn-sh = "oniux AyuGram";
     "Mod+B".spawn-sh = "firefox";
@@ -34,11 +36,11 @@ in
     "Mod+Shift+R".spawn-sh = "niri msg action load-config-file";
     "Mod+F".fullscreen-window = { };
     "Mod+I".maximize-column = { };
-    "Mod+D".spawn-sh = "noctalia-shell ipc call launcher toggle";
-    "Mod+Alt+L".spawn-sh = "noctalia-shell ipc call lockScreen lock";
+    "Mod+D".spawn-sh = shell "launcher toggle";
+    "Mod+Alt+L".spawn-sh = shell "lock lock";
     "Mod+Space".toggle-window-floating = { };
-    "Mod+Tab".spawn-sh = "noctalia-shell ipc call controlCenter toggle";
-    "Mod+Escape".spawn-sh = "noctalia-shell ipc call sessionMenu toggle";
+    "Mod+Tab".spawn-sh = shell "control toggle";
+    "Mod+Escape".spawn-sh = shell "power toggle";
     "Mod+Shift+S".spawn-sh = "/home/wardar/.local/bin/screenshot.sh";
     "Print".spawn-sh = "/home/wardar/.local/bin/screenshot.sh";
 
@@ -58,8 +60,9 @@ in
     "XF86AudioLowerVolume" = locked "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-";
     "XF86AudioMute" = locked "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle";
     "XF86AudioMicMute" = locked "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle";
-    "XF86MonBrightnessUp" = locked "brightnessctl -e4 -n2 set 5%+";
-    "XF86MonBrightnessDown" = locked "brightnessctl -e4 -n2 set 5%-";
+    # The shell can't watch the backlight, so it is told to refresh its readout.
+    "XF86MonBrightnessUp" = locked "brightnessctl -e4 -n2 set 5%+ && ${shell "osd brightness"}";
+    "XF86MonBrightnessDown" = locked "brightnessctl -e4 -n2 set 5%- && ${shell "osd brightness"}";
 
     # Media
     "XF86AudioNext" = locked "playerctl next";
