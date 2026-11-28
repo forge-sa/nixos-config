@@ -9,7 +9,6 @@
 # Colours follow the same phosphor as the niri session (retro.phosphor in home-manager).
 let
   p = config.home-manager.users.wardar.retro.palette;
-  host = lib.toUpper config.networking.hostName;
   font = "${pkgs.glasstty-ttf}/share/fonts/truetype/Glass_TTY_VT220.ttf";
 
   # A DOS-style boot menu in the shell's look: Glass TTY, a double-rule box
@@ -70,7 +69,7 @@ let
           align = "center"
           font = "Phosphor Regular 40"
           color = "${p.fg}"
-          text = "${host} TERMINAL SYSTEM"
+          text = "RETRO GRUB"
         }
 
         + label {
@@ -158,6 +157,6 @@ in
     clock = "%a %d %b %Y";
     battery_id = "BAT0";
     box_title = "[ SYSTEM LOGIN ]";
-    initial_info_text = "${host} TERMINAL SYSTEM";
+    initial_info_text = "RETURN GRUB";
   };
 }
