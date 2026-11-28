@@ -35,6 +35,7 @@ Singleton {
 
     readonly property var btAdapter: Bluetooth.defaultAdapter
     readonly property bool btOn: btAdapter !== null && btAdapter.enabled
+    readonly property var btLinked: btOn ? btAdapter.devices.values.filter(d => d.connected) : []
 
     property var _cpuLast: null
 

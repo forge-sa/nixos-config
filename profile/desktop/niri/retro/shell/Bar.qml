@@ -64,30 +64,9 @@ PanelWindow {
             id: left
 
             anchors.left: parent.left
+            anchors.leftMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             spacing: 14
-
-            // Host badge, printed in reverse video. Opens the launcher.
-            Rectangle {
-                width: badge.implicitWidth + 28
-                height: content.height
-                color: Theme.fg
-
-                RText {
-                    id: badge
-
-                    anchors.centerIn: parent
-                    text: (Sys.host || "nixos") + " >"
-                    caps: true
-                    color: Theme.panel
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: Session.toggle("launcher")
-                }
-            }
 
             Row {
                 anchors.verticalCenter: parent.verticalCenter
@@ -207,7 +186,14 @@ PanelWindow {
                 label: Sys.netType === "ethernet" ? "eth" : "net"
                 value: Sys.netType === "wifi" ? Theme.pad(Sys.signal, 3) + "%" : Sys.netType === "ethernet" ? "LINK" : "DOWN"
                 alert: Sys.netType === ""
-                onClicked: Session.toggle("control")
+                onClicked: Session.openComms("net")
+            }
+
+            Stat {
+                visible: Sys.btAdapter !== null
+                label: "bt"
+                value: !Sys.btOn ? "OFF" : Sys.btLinked.length > 0 ? "LINK" : "ON"
+                onClicked: Session.openComms("bt")
             }
 
             Stat {

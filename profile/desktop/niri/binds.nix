@@ -40,6 +40,7 @@ in
     "Mod+Alt+L".spawn-sh = shell "lock lock";
     "Mod+Space".toggle-window-floating = { };
     "Mod+Tab".spawn-sh = shell "control toggle";
+    "Mod+N".spawn-sh = shell "comms toggle";
     "Mod+Escape".spawn-sh = shell "power toggle";
     "Mod+Shift+S".spawn-sh = "/home/wardar/.local/bin/screenshot.sh";
     "Print".spawn-sh = "/home/wardar/.local/bin/screenshot.sh";

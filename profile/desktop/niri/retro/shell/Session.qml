@@ -7,12 +7,23 @@ import Quickshell
 Singleton {
     id: root
 
-    property string popup: "" // "launcher", "control", "power" or ""
+    property string popup: "" // "launcher", "control", "power", "comms" or ""
+    property string commsPage: "net" // "net" or "bt"
     property bool locked: false
     property bool dnd: false
 
     function toggle(name) {
         popup = popup === name ? "" : name;
+    }
+
+    // Opens the link manager on a page, or closes it if that page is already up.
+    function openComms(page) {
+        if (popup === "comms" && commsPage === page) {
+            popup = "";
+        } else {
+            commsPage = page;
+            popup = "comms";
+        }
     }
 
     function close() {

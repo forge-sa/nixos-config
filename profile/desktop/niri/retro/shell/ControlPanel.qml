@@ -178,10 +178,15 @@ Scope {
 
                     RText {
                         anchors.verticalCenter: parent.verticalCenter
-                        width: 250
+                        width: 190
                         text: Sys.netType === "wifi" ? Sys.ssid + "  " + Sys.signal + "%" : Sys.netType === "ethernet" ? "WIRED: " + Sys.ssid : "NO CARRIER"
                         elide: Text.ElideRight
                         color: Sys.netType === "" ? Theme.alert : Theme.fg
+                    }
+
+                    Toggle {
+                        text: ">>"
+                        onClicked: Session.openComms("net")
                     }
                 }
 
@@ -197,9 +202,16 @@ Scope {
 
                     RText {
                         anchors.verticalCenter: parent.verticalCenter
-                        visible: Sys.btAdapter === null
-                        text: "NO ADAPTER"
-                        color: Theme.mid
+                        width: 190
+                        text: Sys.btAdapter === null ? "NO ADAPTER" : Sys.btLinked.map(d => d.name).join(", ")
+                        elide: Text.ElideRight
+                        color: Sys.btAdapter === null ? Theme.mid : Theme.fg
+                    }
+
+                    Toggle {
+                        text: ">>"
+                        enabled: Sys.btAdapter !== null
+                        onClicked: Session.openComms("bt")
                     }
                 }
 
@@ -275,69 +287,5 @@ Scope {
                 }
             }
         }
-    }
-
-    component Line: Row {
-        id: line
-
-        property string label
-        property bool labelAlert: false
-
-        signal labelClicked
-
-        spacing: 14
-        height: 28
-
-        RText {
-            anchors.verticalCenter: parent.verticalCenter
-            width: 130
-            text: line.label
-            caps: true
-            color: line.labelAlert ? Theme.alert : Theme.mid
-
-            MouseArea {
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: line.labelClicked()
-            }
-        }
-    }
-
-    component Toggle: Rectangle {
-        id: toggle
-
-        property string text
-        property bool on: false
-
-        signal clicked
-
-        anchors.verticalCenter: parent ? parent.verticalCenter : undefined
-        width: label.implicitWidth + 20
-        height: 26
-        color: on ? Theme.fg : "transparent"
-        border.width: 1
-        border.color: enabled ? Theme.fg : Theme.dim
-        opacity: enabled ? 1 : 0.5
-
-        RText {
-            id: label
-
-            anchors.centerIn: parent
-            text: toggle.text
-            caps: true
-            color: toggle.on ? Theme.panel : Theme.fg
-        }
-
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: toggle.clicked()
-        }
-    }
-
-    component Rule: Rectangle {
-        width: parent.width
-        height: 1
-        color: Theme.alpha(Theme.fg, 0.35)
     }
 }
