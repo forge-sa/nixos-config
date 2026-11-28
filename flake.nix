@@ -17,6 +17,11 @@
       url = "github:forge-sa/horizon-nixos";
       inputs.nixpkgs.follows = "nixpkgs";
     };
+    # Local checkout; after committing there, pick up changes with `nix flake update cybercalls`.
+    cybercalls = {
+      url = "git+file:///home/wardar/projects/CyberCalls";
+      inputs.nixpkgs.follows = "nixpkgs";
+    };
   };
   outputs = inputs@{ self, nixpkgs, home-manager, claude-code,  ... }: {
     nixosConfigurations.xpert = nixpkgs.lib.nixosSystem {
@@ -31,6 +36,7 @@
           home-manager.nixosModules.home-manager {
             home-manager.useGlobalPkgs = true;
             home-manager.useUserPackages = true;
+            home-manager.extraSpecialArgs = { inherit inputs; };
             home-manager.users.wardar = import ./home.nix;
           }
 	  ({ pkgs, ... }: {
