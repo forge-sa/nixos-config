@@ -157,6 +157,6 @@ in
     clock = "%a %d %b %Y";
     battery_id = "BAT0";
     box_title = "[ SYSTEM LOGIN ]";
-    initial_info_text = "RETURN GRUB";
+    initial_info_text = "RETRO LY";
   };
 }
