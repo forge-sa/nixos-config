@@ -103,7 +103,7 @@ in
             end,
           },
         },
-        install = { colorscheme = { "tokyonight", "habamax" } },
+        install = { colorscheme = { "phosphor", "habamax" } },
         -- plugins are updated through nix flake update
         checker = { enabled = false },
         performance = {

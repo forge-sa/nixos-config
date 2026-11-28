@@ -13,6 +13,7 @@
   imports = [
     # Include the results of the hardware scan.
     ./hardware-configuration.nix
+    ./profile/system/retro.nix
     inputs.horizon.nixosModules.default
   ];
   nix.settings.experimental-features = [
