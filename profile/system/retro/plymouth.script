@@ -1,0 +1,468 @@
+# Phosphor: the retro rice's boot splash and disk unlock screen.
+#
+# Laid out like the GRUB theme in retro.nix (title, subtitle, box, key hints),
+# with the box holding a login terminal like LockScreen.qml. Text is spelled out
+# of the Glass TTY glyphs that plymouth.py renders with the phosphor glow.
+
+@CONFIG@
+
+Window.SetBackgroundTopColor(global.bg_r, global.bg_g, global.bg_b);
+Window.SetBackgroundBottomColor(global.bg_r, global.bg_g, global.bg_b);
+
+# Character advance and glow padding of each glyph size, in pixels.
+global.ADV[20] = 10;
+global.PAD[20] = 8;
+global.ADV[40] = 20;
+global.PAD[40] = 14;
+
+# Box and meter geometry, from Frame.qml and Meter.qml.
+global.BOX_W = 760;
+global.BOX_PAD = 22;
+global.BOX_H = 185;
+global.SEGMENTS = 40;
+
+global.mode = Plymouth.GetMode();
+global.asking = 0;    # a prompt is on screen
+global.asked = 0;     # prompts seen so far
+global.question = 0;  # the prompt echoes its answer instead of starring it
+global.attempts = 0;
+global.status = "";   # "", "verify", "denied"
+global.unlocked = 0;
+global.prompt = "";
+global.answer = "";
+global.bullets = 0;
+global.progress = 0;
+global.message = "";
+global.frame = 0;
+
+#---------------------------------- drawing ----------------------------------
+
+fun image(name) {
+  if (!global.images[name])
+    global.images[name] = Image(name);
+  return global.images[name];
+}
+
+# Plymouth chroots into the real root once the disk is open, and the theme only
+# exists in the initrd, so every image has to be in memory before that. They are
+# queued here and loaded a batch per frame, so the first frame isn't held up.
+fun preload() {
+  global.queued = 0;
+  global.loaded = 0;
+  local.sizes = [20, 40];
+  for (local.s = 0; s < 2; s++) {
+    local.size = sizes[s];
+    for (local.c = 0; global.COLOURS[size][c]; c++)
+      for (local.i = 0; global.CODES[i]; i++)
+        global.queue[global.queued++] = size + "-" + global.COLOURS[size][c] + "-" + global.CODES[i] + ".png";
+  }
+  global.queue[global.queued++] = "seg-on.png";
+}
+
+fun preload_some(count) {
+  for (local.k = 0; k < count && global.loaded < global.queued; k++)
+    image(global.queue[global.loaded++]);
+}
+
+# A solid rectangle, scaled out of a 1x1 pixel.
+fun rect(color, x, y, w, h, z, opacity) {
+  local.s = Sprite(image("px-" + color + ".png").Scale(w, h));
+  s.SetPosition(x, y, z);
+  s.SetOpacity(opacity);
+  return s;
+}
+
+fun label(size, z) {
+  local.l.size = size;
+  l.z = z;
+  l.text = "";
+  l.color = "";
+  l.count = 0;
+  l.x = 0;
+  l.y = 0;
+  l.opacity = 1;
+  return l;
+}
+
+fun label_place(l) {
+  local.adv = global.ADV[l.size];
+  local.pad = global.PAD[l.size];
+  for (local.i = 0; i < l.count; i++) {
+    if (l.sprites[i]) {
+      l.sprites[i].SetPosition(l.x + i * adv - pad, l.y - pad, l.z);
+      l.sprites[i].SetOpacity(l.opacity);
+    }
+  }
+}
+
+fun label_set(l, text, color) {
+  if (l.text == text && l.color == color)
+    return;
+  l.text = text;
+  l.color = color;
+  l.sprites = NULL;
+  l.count = text.Length();
+  for (local.i = 0; i < l.count; i++) {
+    local.code = global.G[text.CharAt(i)];
+    if (!code)
+      code = 63;
+    if (code != 32)
+      l.sprites[i] = Sprite(image(l.size + "-" + color + "-" + code + ".png"));
+  }
+  label_place(l);
+}
+
+fun label_move(l, x, y) {
+  l.x = Math.Int(x);
+  l.y = Math.Int(y);
+  label_place(l);
+}
+
+fun label_opacity(l, opacity) {
+  if (l.opacity == opacity)
+    return;
+  l.opacity = opacity;
+  label_place(l);
+}
+
+fun width_of(text, size) {
+  return text.Length() * global.ADV[size];
+}
+
+# Centre a label's text horizontally on the screen.
+fun label_center(l, text, color, y) {
+  label_set(l, text, color);
+  label_move(l, global.X + (global.W - width_of(text, l.size)) / 2, y);
+}
+
+fun fit(text, chars) {
+  if (text.Length() <= chars)
+    return text;
+  return text.SubString(0, chars - 3) + "...";
+}
+
+fun repeat(text, count) {
+  local.out = "";
+  for (local.i = 0; i < count; i++)
+    out = out + text;
+  return out;
+}
+
+fun pad3(n) {
+  n = Math.Int(n);
+  if (n < 10)
+    return "00" + n;
+  if (n < 100)
+    return "0" + n;
+  return "" + n;
+}
+
+# The disk systemd-cryptsetup is asking for: "... for disk MODEL (name):" or "... for disk name:".
+fun volume_of(prompt) {
+  local.n = prompt.Length();
+  if (n > 2 && prompt.SubString(n - 2, n) == "):") {
+    for (local.i = n - 3; i >= 0; i--)
+      if (prompt.CharAt(i) == "(")
+        return prompt.SubString(i + 1, n - 2);
+  }
+  if (n > 1 && prompt.CharAt(n - 1) == ":") {
+    for (local.i = n - 2; i >= 0; i--)
+      if (prompt.CharAt(i) == " ")
+        return prompt.SubString(i + 1, n - 1);
+  }
+  return global.volume;
+}
+
+#---------------------------------- layout -----------------------------------
+
+global.title = label(40, 10);
+global.subtitle = label(20, 10);
+global.hint = label(20, 10);
+global.note = label(20, 10);
+global.tag = label(20, 12);
+global.header = label(20, 10);
+global.row1 = label(20, 10);
+global.row2 = label(20, 10);
+global.state = label(20, 10);
+global.load = label(20, 10);
+global.percent = label(20, 10);
+
+fun box_build() {
+  local.x = global.box_x;
+  local.y = global.box_y;
+  local.w = global.box_w;
+  local.h = global.BOX_H;
+  local.b.parts[0] = rect("panel", x, y, w, h, 0, 1);
+  # Frame.qml's border: a 2px rule, a gap, then a faint 1px rule.
+  b.parts[1] = rect("fg", x, y, w, 2, 1, 1);
+  b.parts[2] = rect("fg", x, y + h - 2, w, 2, 1, 1);
+  b.parts[3] = rect("fg", x, y, 2, h, 1, 1);
+  b.parts[4] = rect("fg", x + w - 2, y, 2, h, 1, 1);
+  b.parts[5] = rect("fg", x + 5, y + 5, w - 10, 1, 1, 0.45);
+  b.parts[6] = rect("fg", x + 5, y + h - 6, w - 10, 1, 1, 0.45);
+  b.parts[7] = rect("fg", x + 5, y + 5, 1, h - 10, 1, 0.45);
+  b.parts[8] = rect("fg", x + w - 6, y + 5, 1, h - 10, 1, 0.45);
+  # The rule under the header line.
+  b.parts[9] = rect("fg", x + global.BOX_PAD, y + global.BOX_PAD + 28, w - 2 * global.BOX_PAD, 1, 1, 0.4);
+  b.cursor = Sprite(image("cursor.png"));
+  b.cursor.SetOpacity(0);
+  global.box = b;
+}
+
+# The title sits on the box's top edge on a patch of panel, like Frame.qml's.
+fun box_tag(text) {
+  if (global.box.tag_text == text)
+    return;
+  global.box.tag_text = text;
+  local.w = width_of(text, 20) + 16;
+  global.box.tag = rect("panel", global.box_x + 22, global.box_y - 10, w, 20, 11, 1);
+  label_set(global.tag, text, "fg");
+  label_move(global.tag, global.box_x + 30, global.box_y - 10);
+}
+
+fun meter_build() {
+  local.width = 5 * 10 + global.SEGMENTS * 8 - 2 + 10 + 4 * 10;
+  local.x = global.X + Math.Int((global.W - width) / 2);
+  local.y = global.box_y;
+  label_move(global.load, x, y);
+  for (local.i = 0; i < global.SEGMENTS; i++) {
+    global.segments[i] = Sprite(image("seg-off.png"));
+    global.segments[i].SetPosition(x + 50 + i * 8 - 8, y + 3 - 8, 10);
+    global.segments[i].SetOpacity(0);
+  }
+  label_move(global.percent, x + 50 + global.SEGMENTS * 8 - 2 + 10, y);
+  global.lit = -1;
+}
+
+fun layout() {
+  global.X = Window.GetX();
+  global.Y = Window.GetY();
+  global.W = Window.GetWidth();
+  global.H = Window.GetHeight();
+
+  # The GRUB backdrop: a faintly lit tube, then the raster over it unscaled.
+  global.glass = Sprite(image("glass.png").Scale(global.W, global.H));
+  global.glass.SetPosition(global.X, global.Y, -100);
+  global.scan = Sprite(image("scan.png").Tile(global.W, global.H));
+  global.scan.SetPosition(global.X, global.Y, -99);
+
+  global.box_w = Math.Min(global.BOX_W, global.W - 40);
+  global.box_x = global.X + Math.Int((global.W - global.box_w) / 2);
+  global.box_y = global.Y + Math.Int(global.H * 0.34);
+  global.box = NULL;
+  global.segments = NULL;
+  meter_build();
+
+  # Force every label to be redrawn at its new place.
+  global.title.text = NULL;
+  global.subtitle.text = NULL;
+  global.hint.text = NULL;
+  global.note.text = NULL;
+  update();
+}
+
+#---------------------------------- state ------------------------------------
+
+fun update() {
+  local.top = global.Y + Math.Int(global.H * 0.16);
+  local.sub = "";
+  if (global.mode == "shutdown" || global.mode == "reboot") {
+    label_center(global.title, "RETRO HALT", "fg", top);
+    sub = "SYSTEM HALT  //  POWERING DOWN.";
+    if (global.mode == "reboot")
+      sub = "SYSTEM HALT  //  RESTARTING.";
+  } else if (global.mode == "boot") {
+    label_center(global.title, "RETRO LUKS", "fg", top);
+    sub = "SYSTEM START  //  STAND BY.";
+    if (global.asked)
+      sub = "DISK LOCKED  //  KEY REQUIRED.";
+    if (global.unlocked)
+      sub = "DISK UNLOCKED  //  BOOTING.";
+  } else {
+    label_center(global.title, "RETRO HALT", "fg", top);
+    sub = "SYSTEM UPDATE  //  DO NOT POWER OFF.";
+  }
+  label_center(global.subtitle, sub, "mid", top + 56);
+
+  # The box stays up from the first prompt until the disk is open.
+  local.boxed = global.asking || (global.asked && !global.unlocked);
+  if (boxed) {
+    if (!global.box)
+      box_build();
+    box_fill();
+  } else {
+    global.box = NULL;
+    label_set(global.tag, "", "fg");
+    label_set(global.header, "", "mid");
+    label_set(global.row1, "", "fg");
+    label_set(global.row2, "", "fg");
+    label_set(global.state, "", "fg");
+  }
+
+  global.metered = !boxed && global.mode == "boot";
+  if (global.metered) {
+    label_set(global.load, "LOAD", "mid");
+  } else {
+    label_set(global.load, "", "mid");
+    label_set(global.percent, "", "fg");
+    for (local.i = 0; i < global.SEGMENTS; i++)
+      global.segments[i].SetOpacity(0);
+    global.lit = -1;
+  }
+
+  local.keys = "ESC BOOT LOG";
+  if (global.asking)
+    keys = "RETURN SUBMIT   ESC BOOT LOG";
+  label_center(global.hint, keys, "mid", global.Y + global.H - 60);
+
+  label_center(global.note, fit(global.message, Math.Int((global.W - 80) / 10)), "hot", global.Y + Math.Int(global.H * 0.72));
+}
+
+fun box_fill() {
+  local.x = global.box_x + global.BOX_PAD;
+  local.y = global.box_y + global.BOX_PAD;
+  local.chars = Math.Int((global.box_w - 2 * global.BOX_PAD) / 10);
+
+  if (global.question) {
+    box_tag("[ INPUT ]");
+    label_set(global.header, fit(global.host + " TERMINAL SYSTEM  //  INPUT REQUIRED", chars), "mid");
+    label_set(global.row1, fit(global.prompt, chars), "fg");
+    local.entry = fit("> " + global.answer, chars - 1);
+  } else {
+    local.volume = volume_of(global.prompt);
+    box_tag("[ " + fit(volume, chars - 8) + " ]");
+    label_set(global.header, fit(global.host + " TERMINAL SYSTEM  //  DISK LOCKED", chars), "mid");
+    label_set(global.row1, fit("VOLUME:     " + volume, chars), "fg");
+    local.entry = "PASSPHRASE: " + repeat("*", Math.Min(global.bullets, chars - 13));
+  }
+  label_set(global.row2, entry, "fg");
+  global.box.cursor.SetPosition(x + width_of(entry, 20) - 8, y + 79 + 1 - 8, 10);
+
+  if (global.status == "verify")
+    label_set(global.state, "VERIFYING ...", "fg");
+  else if (global.status == "denied")
+    label_set(global.state, "ACCESS DENIED  //  ATTEMPT " + global.attempts, "alert");
+  else
+    label_set(global.state, "", "fg");
+
+  label_move(global.header, x, y);
+  label_move(global.row1, x, y + 51);
+  label_move(global.row2, x, y + 79);
+  label_move(global.state, x, y + 121);
+}
+
+fun refresh() {
+  preload_some(60);
+  if (Window.GetWidth() != global.W || Window.GetHeight() != global.H)
+    layout();
+
+  # Theme.qml's shared blink: 530ms on, 530ms off at 50 frames a second.
+  global.frame++;
+  local.on = Math.Int(global.frame / 26) % 2 == 0;
+
+  if (global.box) {
+    if (global.asking && on)
+      global.box.cursor.SetOpacity(1);
+    else
+      global.box.cursor.SetOpacity(0);
+  }
+  if (global.status == "denied") {
+    if (on)
+      label_opacity(global.state, 1);
+    else
+      label_opacity(global.state, 0.3);
+  } else {
+    label_opacity(global.state, 1);
+  }
+
+  if (global.metered) {
+    local.lit = Math.Int(Math.Clamp(global.progress, 0, 1) * global.SEGMENTS + 0.5);
+    if (lit != global.lit) {
+      global.lit = lit;
+      for (local.i = 0; i < global.SEGMENTS; i++) {
+        if (i < lit)
+          global.segments[i].SetImage(image("seg-on.png"));
+        else
+          global.segments[i].SetImage(image("seg-off.png"));
+        global.segments[i].SetOpacity(1);
+      }
+      label_set(global.percent, pad3(Math.Clamp(global.progress, 0, 1) * 100) + "%", "fg");
+    }
+  }
+}
+
+#--------------------------------- callbacks ---------------------------------
+
+fun ask(prompt) {
+  if (!global.asking) {
+    # Asked again after an answer: the key did not open the disk.
+    if (global.status == "verify") {
+      global.attempts++;
+      global.status = "denied";
+    }
+    global.asked++;
+    global.asking = 1;
+  }
+  global.prompt = prompt;
+}
+
+fun on_password(prompt, bullets) {
+  ask(prompt);
+  global.question = 0;
+  if (bullets > global.bullets && global.status == "denied")
+    global.status = "";
+  global.bullets = bullets;
+  update();
+}
+
+fun on_question(prompt, entry) {
+  ask(prompt);
+  global.question = 1;
+  global.answer = entry;
+  update();
+}
+
+fun on_normal() {
+  if (global.asking) {
+    global.asking = 0;
+    global.bullets = 0;
+    global.answer = "";
+    if (!global.question)
+      global.status = "verify";
+  }
+  update();
+}
+
+fun on_root_mounted() {
+  global.unlocked = 1;
+  global.status = "";
+  update();
+}
+
+fun on_progress(duration, progress) {
+  global.progress = progress;
+}
+
+fun on_message(text) {
+  global.message = text;
+  update();
+}
+
+fun on_hide_message(text) {
+  if (global.message == text) {
+    global.message = "";
+    update();
+  }
+}
+
+preload();
+layout();
+
+Plymouth.SetRefreshFunction(refresh);
+Plymouth.SetBootProgressFunction(on_progress);
+Plymouth.SetRootMountedFunction(on_root_mounted);
+Plymouth.SetDisplayNormalFunction(on_normal);
+Plymouth.SetDisplayPasswordFunction(on_password);
+Plymouth.SetDisplayQuestionFunction(on_question);
+Plymouth.SetDisplayMessageFunction(on_message);
+Plymouth.SetHideMessageFunction(on_hide_message);

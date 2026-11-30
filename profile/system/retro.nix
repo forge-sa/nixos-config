@@ -5,11 +5,19 @@
   ...
 }:
 
-# The retro rice before the desktop starts: GRUB, the text consoles and ly.
-# Colours follow the same phosphor as the niri session (retro.phosphor in home-manager).
+# The retro rice before the desktop starts: GRUB, the disk unlock screen, the text
+# consoles and ly. Colours follow the same phosphor as the niri session
+# (retro.phosphor in home-manager).
 let
   p = config.home-manager.users.wardar.retro.palette;
   font = "${pkgs.glasstty-ttf}/share/fonts/truetype/Glass_TTY_VT220.ttf";
+
+  plymouthTheme = import ./retro/plymouth.nix {
+    inherit pkgs;
+    palette = p;
+    host = config.networking.hostName;
+    volume = lib.head (lib.attrNames config.boot.initrd.luks.devices ++ [ "disk" ]);
+  };
 
   # A DOS-style boot menu in the shell's look: Glass TTY, a double-rule box
   # and the selected entry in reverse video, over a faintly lit, scanned tube.
@@ -135,6 +143,25 @@ in
     # Native resolution, so the font and scanlines land on whole pixels.
     gfxmodeEfi = "1920x1080,auto";
   };
+
+  # Boot splash and LUKS passphrase prompt: GRUB's screen carried on, with the
+  # lock screen's login terminal in the box (retro/plymouth.script).
+  boot.plymouth = {
+    enable = true;
+    theme = "phosphor";
+    themePackages = [ plymouthTheme ];
+    inherit font;
+  };
+  # Plymouth won't draw on the firmware framebuffer, so without the GPU driver in
+  # the initrd the passphrase prompt would fall back to plain text.
+  boot.initrd.kernelModules = [ "i915" ];
+  # Keep kernel and systemd chatter off the screen behind the splash.
+  boot.consoleLogLevel = 3;
+  boot.kernelParams = [
+    "quiet"
+    "udev.log_level=3"
+    "systemd.show_status=auto"
+  ];
 
   # The console's 16 colours are the terminal's, with the tube glass as background.
   # This tints boot messages and every TTY, and gives ly its colours.

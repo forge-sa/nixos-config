@@ -13,19 +13,29 @@
   boot.kernelModules = [ "kvm-intel" ];
   boot.extraModulePackages = [ ];
 
+  # nvme0n1p2 holds the btrfs volume inside LUKS2. It is named by partition UUID,
+  # which encrypting it in place leaves unchanged.
+  boot.initrd.luks.devices."cryptroot" = {
+    device = "/dev/disk/by-partuuid/220ff22a-0638-4a36-a681-0b99c0dfb3d6";
+    allowDiscards = true; # TRIM for the SSD
+    bypassWorkqueues = true; # lower latency on NVMe
+    # Ask until the passphrase is right instead of dropping to a locked emergency shell after three tries.
+    crypttabExtraOpts = [ "tries=0" ];
+  };
+
   fileSystems."/" =
-    { device = "/dev/disk/by-uuid/bb306d21-b8a2-481e-b2a2-6b3e55b0f52c";
+    { device = "/dev/mapper/cryptroot";
       fsType = "btrfs";
     };
 
   fileSystems."/home" =
-    { device = "/dev/disk/by-uuid/bb306d21-b8a2-481e-b2a2-6b3e55b0f52c";
+    { device = "/dev/mapper/cryptroot";
       fsType = "btrfs";
       options = [ "subvol=home" ];
     };
 
   fileSystems."/nix" =
-    { device = "/dev/disk/by-uuid/bb306d21-b8a2-481e-b2a2-6b3e55b0f52c";
+    { device = "/dev/mapper/cryptroot";
       fsType = "btrfs";
       options = [ "subvol=nix" ];
     };
